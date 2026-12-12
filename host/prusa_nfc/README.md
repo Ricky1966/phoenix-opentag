@@ -219,3 +219,40 @@ ade83774d64537f13ebcf0dfb07259e0d38e412c56ca93224f5640e03e10ee24
 - Daemon integration is pending.
 - Native library must be rebuilt on the target architecture.
 
+
+## Third checkpoint - 2026-12-12
+
+### Automated regression tests
+
+Permanent Python regression tests are available in
+`tests/test_prusa_tag_decoder.py`.
+
+- 11 dedicated decoder tests passed.
+- 143/143 project-wide Python tests passed.
+- 100 consecutive decoding operations passed.
+- Automatic native decoder compilation.
+- No NFC hardware required for these tests.
+
+Run from the repository root:
+
+    python3 -m unittest discover -s tests -p 'test_prusa_tag_decoder.py' -v
+
+### Experimental NFC reading range
+
+A single OpenPrintTag was successfully read in three
+different conditions:
+
+- Tag directly against the antenna.
+- Tag on the opposite side of the spool.
+- Tag on the opposite side of the spool, with an
+  additional air gap of approximately 40-50 mm.
+
+All three tests returned the same UID and the complete
+315-byte payload, followed by successful JSON decoding.
+
+Estimated successful antenna-to-tag distance: 120 mm.
+Conservative preliminary design target: 110 mm.
+
+These are preliminary experimental results, not a
+guaranteed reading range. Repeatability, different
+spool materials and angular positions remain to be tested.
