@@ -30,6 +30,19 @@ DSDL namespaces:
 - src/can/data_types/public_regulated_data_types/uavcan
 - src/can/data_types/public_regulated_data_types/reg
 
+## Hardware and wiring
+
+The tested setup uses the original Prusa FDM-M-NFC
+board, a DSD TECH SH-C31A USB-CAN FD adapter and
+a shared 5 V USB power supply.
+
+See the [hardware guide](HARDWARE.md) for the bill of
+materials, verified wiring, photographs, electrical
+schematic and safety precautions.
+
+**Warning: the original red wire is GND and the
+blue wire is +5 V.**
+
 ## CAN configuration
 
     sudo ip link set dev can0 type can bitrate 125000 dbitrate 126000 fd on
@@ -152,4 +165,57 @@ because some physical tags have been reused.
 - Perform long-term stability tests.
 - Integrate with Phoenix OpenTag, Spoolman, Moonraker
   and OrcaSlicer.
+
+
+## Second checkpoint - 2026-12-12
+
+The original Phoenix C++ parser and JSON serializer
+are now shared with the Prusa ANFC reader.
+
+### New components
+
+- tag_parser_bridge.cpp: C ABI wrapper.
+- tag_decoder.py: Python ctypes interface.
+- build_decoder.sh: reproducible native library build.
+- prusa_nfc_reader.py: continuous automatic reader.
+
+### Build
+
+From this directory:
+
+    bash build_decoder.sh
+
+### Run
+
+    PYTHONPATH="$HOME/Projects/prusa-nfc-test/generated" ~/Projects/prusa-nfc-test/.venv/bin/python prusa_nfc_reader.py
+
+### Validated results
+
+- All original C++ host tests passed.
+- 40000 malformed-input cases passed.
+- Python decoder and error handling tests passed.
+- PolyTerra full reading and JSON decoding passed.
+- PolyTerra removal and reinsertion passed.
+- Spectrum spool replacement passed.
+- Script restart with Spectrum tag already present passed.
+- No manual reset or power cycling required.
+
+### Regression fixture
+
+tests/fixtures/prusa_polyterra.bin
+
+315 bytes acquired from a real OpenPrintTag.
+
+SHA256:
+ade83774d64537f13ebcf0dfb07259e0d38e412c56ca93224f5640e03e10ee24
+
+### Remaining limitations
+
+- UID byte order requires cross-reader verification.
+- Cold power-on with a tag present remains untested.
+- Current reader supports the tested E1 NDEF layout.
+- Automatic recovery after failed reads is pending.
+- Bambu Lab support remains untested.
+- Daemon integration is pending.
+- Native library must be rebuilt on the target architecture.
 

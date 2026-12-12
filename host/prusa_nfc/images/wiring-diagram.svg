@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="590" viewBox="0 0 960 590" role="img" aria-labelledby="title desc">
+<title id="title">Phoenix OpenTag Prusa ANFC wiring</title><desc id="desc">USB host feeds an XY-USB4 breakout. Blue is +5 V, red is ground, original black is CAN-L, green is CAN-H, and an additional black jumper connects power ground to the CAN adapter ground.</desc>
+<rect width="960" height="590" fill="#fff"/>
+<g font-family="DejaVu Sans, sans-serif" fill="#182636">
+<text x="40" y="39" font-size="24" font-weight="bold">Prusa ANFC — standalone USB-CAN FD wiring</text>
+<text x="40" y="63" font-size="13" fill="#526070">Phoenix OpenTag • Functional diagram • Tested wiring, not official pin numbering</text>
+<g fill="#f2f5f8" stroke="#708095" stroke-width="1.5"><rect x="350" y="82" width="260" height="42" rx="6"/><rect x="350" y="149" width="260" height="51" rx="6"/><rect x="40" y="237" width="350" height="109" rx="6"/><rect x="485" y="237" width="435" height="109" rx="6"/><rect x="40" y="475" width="880" height="72" rx="6"/></g>
+<g font-size="16" font-weight="bold" text-anchor="middle"><text x="480" y="108">Host USB-A</text><text x="480" y="171">XY-USB4 breakout</text><text x="215" y="260">QIANRENON Micro USB</text><text x="702" y="260">DSD TECH SH-C31A</text><text x="480" y="535">PRUSA FDM-M-NFC (ANFC)</text></g>
+<g font-size="12" text-anchor="middle" fill="#526070"><text x="480" y="189">USB pass-through and 5 V power</text><text x="215" y="279">Two-position power terminal</text><text x="702" y="279">USB to CAN FD • Component-side terminal order</text></g>
+<g fill="none" stroke="#526070" stroke-width="2.5"><path d="M480 124 V149"/><path d="M410 200 V217 H215 V237"/><path d="M550 200 V217 H702 V237"/></g>
+<g font-size="12" fill="#526070"><text x="226" y="213">Micro USB</text><text x="583" y="213">USB-A</text></g>
+<g text-anchor="middle" font-size="14" font-weight="bold"><text x="110" y="330" fill="#1757b9">+5 V</text><text x="300" y="330" fill="#b42318">GND</text><text x="550" y="330">CAN-L</text><text x="700" y="330">GND</text><text x="850" y="330" fill="#16803a">CAN-H</text></g>
+<g fill="none" stroke-width="4" stroke-linejoin="round"><path d="M110 346 V475" stroke="#2563eb"/><path d="M300 346 V475" stroke="#d22d2d"/><path d="M550 346 V475" stroke="#202020"/><path d="M850 346 V475" stroke="#16803a"/>
+<path d="M300 377 H535" stroke="#202020" stroke-dasharray="7 5"/><path d="M565 377 H700 V346" stroke="#202020" stroke-dasharray="7 5"/><path d="M535 377 Q550 357 565 377" stroke="#202020" stroke-dasharray="7 5"/>
+</g><circle cx="300" cy="377" r="5" fill="#202020"/>
+<g font-size="12" font-weight="bold" text-anchor="middle"><text x="435" y="367">Added black GND jumper</text><text x="110" y="457" fill="#1757b9">Blue</text><text x="300" y="457" fill="#b42318">Red</text><text x="550" y="457">Black (original)</text><text x="850" y="457" fill="#16803a">Green</text></g>
+<g font-size="14" font-weight="bold" text-anchor="middle"><text x="110" y="496" fill="#1757b9">+5 V</text><text x="300" y="496" fill="#b42318">GND</text><text x="550" y="496">CAN-L</text><text x="850" y="496" fill="#16803a">CAN-H</text></g>
+<text x="40" y="570" font-size="13" font-weight="bold" fill="#b42318">WARNING: red = GND; blue = +5 V. Verify polarity before powering the board.</text>
+</g></svg>

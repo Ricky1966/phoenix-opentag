@@ -19,6 +19,26 @@ By building, installing, running or modifying anything here you accept that you 
 
 ---
 
+## Alternative NFC reader: Prusa ANFC
+
+Phoenix OpenTag now also supports the original Prusa
+ANFC (FDM-M-NFC) as an experimental standalone NFC
+reader through a USB-CAN FD adapter.
+
+Both reader implementations share the original Phoenix
+C++ OpenPrintTag parser and JSON serializer.
+
+The Prusa reader currently provides automatic tag
+detection, reading and JSON decoding. Integration with
+the Phoenix daemon, Spoolman, Moonraker and OrcaSlicer
+is still pending.
+
+- [Prusa ANFC software guide](host/prusa_nfc/README.md)
+- [Hardware, wiring and photographs](host/prusa_nfc/HARDWARE.md)
+
+The following sections describe the original
+ESP32 + PN5180 implementation.
+
 ## What it does
 
 - Connects to the home WiFi (station mode, no Access Point), used for sending in `wifi`/`auto` mode and for OTA updates.
