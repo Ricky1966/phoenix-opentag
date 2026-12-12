@@ -1,0 +1,155 @@
+# Phoenix OpenTag - Prusa NFC Reader
+
+## Experimental checkpoint - 2026-12-12
+
+Standalone communication with the original Prusa ANFC
+NFC reader using USB-CAN FD and Cyphal.
+
+## Tested environment
+
+- Linux (Kubuntu)
+- Python 3.14.4
+- PyCyphal 1.27.1
+- Original Prusa ANFC firmware
+- SocketCAN USB adapter
+
+Python dependencies are pinned in requirements.txt.
+
+## Upstream DSDL source
+
+Repository:
+https://github.com/prusa3d/Prusa-Firmware-Buddy
+
+Commit:
+7d9a6f1e13e723d64ddd2cb475d33060731418a8
+
+Commit date: 2026-11-26
+
+DSDL namespaces:
+- src/can/data_types/prusa3d
+- src/can/data_types/public_regulated_data_types/uavcan
+- src/can/data_types/public_regulated_data_types/reg
+
+## CAN configuration
+
+    sudo ip link set dev can0 type can bitrate 125000 dbitrate 126000 fd on
+    sudo ip link set can0 up
+
+The 0.05% bitrate warning was observed in successful tests.
+
+## Cyphal configuration
+
+| Parameter | Value |
+|---|---|
+| Interface | can0 |
+| Arbitration bitrate | 125000 |
+| Data bitrate | 126000 |
+| CAN FD MTU | 64 |
+| Disable BRS | True |
+| Host node ID | 1 |
+| ANFC node ID | 2 |
+| Request service | 101 |
+| AcceptEvent service | 100 |
+| Event subject | 1000 |
+
+## DSDL generation
+
+From the test workspace, with Prusa-Firmware-Buddy
+and the Python virtual environment already present:
+
+    .venv/bin/python -c "import pycyphal.dsdl; from pathlib import Path; p=Path('Prusa-Firmware-Buddy/src/can/data_types'); print(pycyphal.dsdl.compile_all([p/'prusa3d', p/'public_regulated_data_types/uavcan', p/'public_regulated_data_types/reg'], output_directory='generated', allow_unregulated_fixed_port_id=True))"
+
+This generation procedure has not been rerun during
+the repository migration.
+
+## Reader initialization
+
+1. disable_radio
+2. Wait 2 seconds
+3. set_config: auto_forget_tag = True
+4. enable_radio
+5. reset_state
+
+The auto_forget_tag configuration enables automatic
+detection of previously removed tags.
+
+## Scripts
+
+### prusa_nfc_scan.py
+
+Continuous NFC scanning, tag detection, tag removal
+and initial 64-byte RAW reading.
+
+- R + Enter: reset reader
+- Q + Enter: quit
+
+### prusa_nfc_read_full.py
+
+Complete RAW reading of an OpenPrintTag NDEF message.
+
+Validated with 64-byte chunks.
+Prusa RAW request buffer limit: 114 bytes.
+
+### flash_anfc.py
+
+Experimental firmware update utility.
+Also provides shared imports and device constants.
+
+Firmware loading is disabled when imported.
+Executing the firmware update requires --flash.
+
+The firmware binary is not distributed.
+Firmware flashing is not required for normal reading
+when the antenna already has working firmware.
+
+## Running with the existing test environment
+
+From this repository directory:
+
+    PYTHONPATH="$HOME/Projects/prusa-nfc-test/generated" ~/Projects/prusa-nfc-test/.venv/bin/python prusa_nfc_scan.py
+
+For complete reading:
+
+    PYTHONPATH="$HOME/Projects/prusa-nfc-test/generated" ~/Projects/prusa-nfc-test/.venv/bin/python prusa_nfc_read_full.py
+
+## Validated results
+
+- Dynamic node ID allocation
+- NFC radio initialization
+- Automatic tag detection
+- Tag removal detection
+- Repeated detection of the same tag
+- Detection of different tags
+- Software reader reset
+- Script restart without power cycling
+- Complete OpenPrintTag NDEF reading
+
+PolyTerra reference test:
+
+- RAW data: 315 bytes
+- NDEF message: 307 bytes
+- MIME type: application/vnd.openprinttag
+
+Historical filament consumption values may be inaccurate
+because some physical tags have been reused.
+
+## Current limitations
+
+- Hardware UID is currently hardcoded.
+- Generated DSDL modules are external dependencies.
+- Continuous scanning and full reading are separate scripts.
+- Automatic OpenPrintTag decoding is pending integration.
+- Bambu Lab compatibility with this reader is not yet validated.
+- Repository copies passed hardware scanning and full RAW reading tests on 2026-12-12.
+- Startup with a tag already present requires further testing.
+
+## Roadmap
+
+- Unify continuous scanning and full RAW reading.
+- Reuse the existing Phoenix OpenPrintTag decoder.
+- Validate Bambu Lab compatibility.
+- Measure practical reading distance.
+- Perform long-term stability tests.
+- Integrate with Phoenix OpenTag, Spoolman, Moonraker
+  and OrcaSlicer.
+

@@ -1,0 +1,11 @@
+importlib_resources==7.1.0
+numpy==2.5.5
+nunavut==2.3.1
+packaging==26.4
+pycyphal==1.27.1
+pydsdl==1.25.0
+pyserial==3.5
+python-can==4.6.1
+PyYAML==6.0.4
+typing_extensions==4.16.0
+wrapt==1.17.3
