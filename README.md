@@ -267,3 +267,19 @@ Distributed under the GNU Affero General Public License v3.0.
 SPDX-License-Identifier: AGPL-3.0-or-later
 
 The repository includes third-party code and data with their own licences (a modified copy of the PN5180 Library, LGPL-2.1-or-later, and OpenPrintTag test data, MIT): see [NOTICE.md](NOTICE.md).
+
+
+## Experimental Prusa ANFC NFC-A support
+
+**2026-12-13 development checkpoint**
+
+Phoenix OpenTag now includes an experimental firmware
+extension for the original Prusa ANFC reader.
+
+Passive MIFARE Classic 1K and NTAG215 detection has
+been demonstrated without hardware modifications.
+
+Existing OpenPrintTag NFC-V functionality remains
+operational. Bambu Lab detection is still pending.
+
+[Experimental firmware, test results and technical documentation](host/prusa_nfc/experimental/README.md)

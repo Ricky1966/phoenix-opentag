@@ -1,0 +1,400 @@
+diff --git a/src/module/nfc/nfc_st25r39xxb/ST25R39XXB.cpp b/src/module/nfc/nfc_st25r39xxb/ST25R39XXB.cpp
+index d95de7b1..3eb68e1d 100644
+--- a/src/module/nfc/nfc_st25r39xxb/ST25R39XXB.cpp
++++ b/src/module/nfc/nfc_st25r39xxb/ST25R39XXB.cpp
+@@ -628,3 +628,170 @@ void st25r39xxb::ST25R39XXB::field_down() {
+ 
+     active_antenna = std::nullopt;
+ }
++
++
++// Experimental NFC-A short-frame exchange.
++nfcv::Result<std::array<std::byte, 2>>
++st25r39xxb::ST25R39XXB::nfca_detect() {
++    if (!active_antenna.has_value()) {
++        return std::unexpected(nfcv::Error::bad_request);
++    }
++
++    if ((hw_int.read_register(RegisterA::mode_definition)
++            & std::byte { 0xF8 }) != std::byte { 0x08 }) {
++        return std::unexpected(nfcv::Error::bad_request);
++    }
++
++    const auto saved_irqs = unmasked_irqs;
++    const auto saved_nrt1 =
++        hw_int.read_register(RegisterA::no_response_timer_1);
++    const auto saved_nrt2 =
++        hw_int.read_register(RegisterA::no_response_timer_2);
++    const auto saved_tx2 =
++        hw_int.read_register(RegisterA::number_of_transmitted_bytes_2);
++
++    ScopeGuard cleanup([&] {
++        hw_int.direct_command(Command::stop_all_1);
++        discard_interrupts();
++        hw_int.write_register(RegisterA::no_response_timer_1, saved_nrt1);
++        hw_int.write_register(RegisterA::no_response_timer_2, saved_nrt2);
++        hw_int.write_register(RegisterA::number_of_transmitted_bytes_2, saved_tx2);
++        set_interrupt_mask(~saved_irqs);
++    });
++
++    hw_int.direct_command(Command::stop_all_1);
++    hw_int.direct_command(Command::reset_rx_gain);
++
++    set_interrupt_mask(~(
++        IRQType::tx_end |
++        IRQType::rx_start |
++        IRQType::rx_end |
++        IRQType::bit_collision |
++        IRQType::no_response_timer_expire |
++        IRQType::errors));
++
++    discard_interrupts();
++
++    hw_int.write_register(
++        RegisterA::no_response_timer_1, std::byte { 0x02 });
++    hw_int.write_register(
++        RegisterA::no_response_timer_2, std::byte { 0x00 });
++
++    hw_int.write_register(
++        RegisterA::number_of_transmitted_bytes_2, std::byte { 0x00 });
++
++    hw_int.direct_command(Command::transmit_reqa);
++
++    if (const auto res = await_interrupt(IRQType::tx_end, 10); !res) {
++        return std::unexpected(res.error());
++    }
++
++    if (const auto res = await_interrupt(
++            IRQType::rx_start, 10,
++            IRQType::no_response_timer_expire,
++            nfcv::Error::no_response); !res) {
++        return std::unexpected(res.error());
++    }
++
++    if (const auto res = await_interrupt(
++            IRQType::rx_end, 10,
++            IRQType::bit_collision,
++            nfcv::Error::response_format_invalid); !res) {
++        return std::unexpected(res.error());
++    }
++
++    std::array<std::byte, 2> atqa {};
++
++    if (get_fifo_len() != atqa.size()) {
++        return std::unexpected(nfcv::Error::response_invalid_size);
++    }
++
++    hw_int.read_fifo(atqa);
++    return atqa;
++}
++
++
++namespace {
++constexpr std::array nfca_regs_a {
++    st25r39xxb::RegisterA::mode_definition,
++    st25r39xxb::RegisterA::bit_rate_definition,
++    st25r39xxb::RegisterA::ISO14443A,
++    st25r39xxb::RegisterA::auxilary_definition,
++    st25r39xxb::RegisterA::receiver_configuration_1,
++    st25r39xxb::RegisterA::receiver_configuration_2,
++    st25r39xxb::RegisterA::receiver_configuration_3,
++    st25r39xxb::RegisterA::receiver_configuration_4,
++    st25r39xxb::RegisterA::receiver_timer_mask,
++    st25r39xxb::RegisterA::timer_and_emv_control,
++    st25r39xxb::RegisterA::tx_driver,
++};
++constexpr std::array nfca_regs_b {
++    st25r39xxb::RegisterB::correlator_configuration_1,
++    st25r39xxb::RegisterB::correlator_configuration_2,
++    st25r39xxb::RegisterB::aws_config_2,
++};
++} // namespace
++
++nfcv::Result<st25r39xxb::ST25R39XXB::NfcaRegisterSnapshot>
++st25r39xxb::ST25R39XXB::prepare_nfca() {
++    if (active_antenna.has_value()) {
++        return std::unexpected(nfcv::Error::bad_request);
++    }
++
++    NfcaRegisterSnapshot saved {};
++    saved.irqs = unmasked_irqs;
++
++    for (size_t i = 0; i < nfca_regs_a.size(); ++i) {
++        saved.space_a[i] = hw_int.read_register(nfca_regs_a[i]);
++    }
++
++    for (size_t i = 0; i < nfca_regs_b.size(); ++i) {
++        saved.space_b[i] = hw_int.read_register(nfca_regs_b[i]);
++    }
++
++    hw_int.direct_command(Command::stop_all_1);
++    discard_interrupts();
++
++    // Experimental NFC-A configuration, 106 kbit/s.
++    hw_int.change_register(RegisterA::mode_definition, std::byte { 0xFF }, std::byte { 0x08 });
++    hw_int.change_register(RegisterA::bit_rate_definition, std::byte { 0xFF }, std::byte { 0x00 });
++    hw_int.change_register(RegisterA::ISO14443A, std::byte { 0xFF }, std::byte { 0x00 });
++    hw_int.change_register(RegisterA::auxilary_definition, std::byte { 0x84 }, std::byte { 0x80 });
++    hw_int.change_register(RegisterA::receiver_configuration_1, std::byte { 0xFF }, std::byte { 0x08 });
++    hw_int.change_register(RegisterA::receiver_configuration_2, std::byte { 0xFF }, std::byte { 0xED });
++    hw_int.change_register(RegisterA::receiver_configuration_3, std::byte { 0xFF }, std::byte { 0x00 });
++    hw_int.change_register(RegisterA::receiver_configuration_4, std::byte { 0xFF }, std::byte { 0x00 });
++    hw_int.change_register(RegisterA::receiver_timer_mask, std::byte { 0xFF }, std::byte { 0x0E });
++    hw_int.change_register(RegisterA::timer_and_emv_control, std::byte { 0x0F }, std::byte { 0x00 });
++    // Preserve original Prusa TX driver configuration.
++    hw_int.change_register(RegisterB::correlator_configuration_1, std::byte { 0xFF }, std::byte { 0x51 });
++    hw_int.change_register(RegisterB::correlator_configuration_2, std::byte { 0xFF }, std::byte { 0x00 });
++    // Preserve original Prusa AWS configuration.
++
++    hw_int.direct_command(Command::change_am_modulation_state);
++    return saved;
++}
++
++nfcv::Result<void>
++st25r39xxb::ST25R39XXB::restore_nfcv_after_nfca(
++    const NfcaRegisterSnapshot &saved) {
++
++    if (active_antenna.has_value()) {
++        return std::unexpected(nfcv::Error::bad_request);
++    }
++
++    hw_int.direct_command(Command::stop_all_1);
++    discard_interrupts();
++
++    for (size_t i = 0; i < nfca_regs_a.size(); ++i) {
++        hw_int.write_register(nfca_regs_a[i], saved.space_a[i]);
++    }
++
++    for (size_t i = 0; i < nfca_regs_b.size(); ++i) {
++        hw_int.write_register(nfca_regs_b[i], saved.space_b[i]);
++    }
++
++    hw_int.direct_command(Command::change_am_modulation_state);
++    set_interrupt_mask(~saved.irqs);
++    return {};
++}
+diff --git a/src/module/nfc/nfc_st25r39xxb/include/st25r39xxb/ST25R39XXB.hpp b/src/module/nfc/nfc_st25r39xxb/include/st25r39xxb/ST25R39XXB.hpp
+index 8eba0134..e7d67906 100644
+--- a/src/module/nfc/nfc_st25r39xxb/include/st25r39xxb/ST25R39XXB.hpp
++++ b/src/module/nfc/nfc_st25r39xxb/include/st25r39xxb/ST25R39XXB.hpp
+@@ -60,6 +60,21 @@ public:
+ 
+     [[nodiscard]] nfcv::Result<void> nfcv_command(const nfcv::Command &command) final;
+ 
++    /// Experimental NFC-A detection.
++    /// Requires an active field and NFC-A configuration.
++    [[nodiscard]] nfcv::Result<std::array<std::byte, 2>> nfca_detect();
++
++    struct NfcaRegisterSnapshot {
++        std::array<std::byte, 11> space_a {};
++        std::array<std::byte, 3> space_b {};
++        IRQType irqs = IRQType::none;
++    };
++
++    [[nodiscard]] nfcv::Result<NfcaRegisterSnapshot> prepare_nfca();
++
++    [[nodiscard]] nfcv::Result<void> restore_nfcv_after_nfca(
++        const NfcaRegisterSnapshot &saved);
++
+ private:
+     HWInterface &hw_int;
+     SystemInterface &sys_int;
+diff --git a/src/module/nfc/prusa_nfc_task/prusa_nfc/nfc_task.cpp b/src/module/nfc/prusa_nfc_task/prusa_nfc/nfc_task.cpp
+index b4b9f162..8ffd15f8 100644
+--- a/src/module/nfc/prusa_nfc_task/prusa_nfc/nfc_task.cpp
++++ b/src/module/nfc/prusa_nfc_task/prusa_nfc/nfc_task.cpp
+@@ -210,6 +210,28 @@ void NFCTask::task() {
+     }
+ }
+ 
++bool NFCTask::enqueue_diagnostic(void (*diagnostic)()) {
++    return enqueue_job([this, diagnostic]() {
++        auto &backend = reader_.backend();
++        const auto saved = backend.config();
++
++        struct RestoreConfig {
++            OPTBackend &backend;
++            OPTBackend::Config config;
++
++            ~RestoreConfig() {
++                backend.set_config(config);
++            }
++        } restore { backend, saved };
++
++        auto disabled = saved;
++        disabled.enable_radio = false;
++        backend.set_config(disabled);
++
++        diagnostic();
++    });
++}
++
+ bool NFCTask::enqueue_job(Job &&job) {
+     // Enqueing might be attempted simultaneously from multiple threads, so we need to protect it with a mutex
+     std::unique_lock lock(job_queue_mutex_);
+diff --git a/src/module/nfc/prusa_nfc_task/prusa_nfc/nfc_task.hpp b/src/module/nfc/prusa_nfc_task/prusa_nfc/nfc_task.hpp
+index 2c82be38..746b2558 100644
+--- a/src/module/nfc/prusa_nfc_task/prusa_nfc/nfc_task.hpp
++++ b/src/module/nfc/prusa_nfc_task/prusa_nfc/nfc_task.hpp
+@@ -36,6 +36,9 @@ public:
+     /// Thread function, for internal use only
+     void task();
+ 
++    // Experimental NFC-A diagnostic, executed on the NFC task.
++    [[nodiscard]] bool enqueue_diagnostic(void (*diagnostic)());
++
+ public:
+     bool is_radio_enabled() const { return reader_.backend().config().enable_radio; }
+ 
+diff --git a/src/puppy/anfc/src/cyphal_anfc_node.cpp b/src/puppy/anfc/src/cyphal_anfc_node.cpp
+index 1c3f22d6..30da628c 100644
+--- a/src/puppy/anfc/src/cyphal_anfc_node.cpp
++++ b/src/puppy/anfc/src/cyphal_anfc_node.cpp
+@@ -18,6 +18,9 @@
+ #include <prusa3d/common/CustomExecuteCommand_1_0.h>
+ #include <prusa3d/common/SharedFault_1_0.h>
+ 
++// Experimental diagnostic implemented in main.cpp.
++void run_nfca_diagnostic();
++
+ namespace anfc::cyphal {
+ 
+ using namespace can::cyphal;
+@@ -44,6 +47,28 @@ ANFCNode::ANFCNode(const UID &uid)
+ {
+ }
+ 
++bool ANFCNode::execute_command(
++    const uavcan_node_ExecuteCommand_Request_1_3 &request,
++    uavcan_node_ExecuteCommand_Response_1_3 &response) {
++
++    constexpr uint16_t nfca_command = 0x504E;
++
++    if (request.command != nfca_command) {
++        return ANFCNodeBase::execute_command(request, response);
++    }
++
++    if (request.parameter.count != 0) {
++        response.status = uavcan_node_ExecuteCommand_Response_1_3_STATUS_BAD_PARAMETER;
++        return true;
++    }
++
++    response.status = nfc_task.enqueue_diagnostic(::run_nfca_diagnostic)
++        ? uavcan_node_ExecuteCommand_Response_1_3_STATUS_SUCCESS
++        : uavcan_node_ExecuteCommand_Response_1_3_STATUS_FAILURE;
++
++    return true;
++}
++
+ void ANFCNode::app_init() {
+     const auto setup_server = [&](ServerVoid &server, const char *port_name, const char *data_type) {
+         port_list.add(server);
+diff --git a/src/puppy/anfc/src/cyphal_anfc_node.hpp b/src/puppy/anfc/src/cyphal_anfc_node.hpp
+index 85644092..9d0ec4fe 100644
+--- a/src/puppy/anfc/src/cyphal_anfc_node.hpp
++++ b/src/puppy/anfc/src/cyphal_anfc_node.hpp
+@@ -1,6 +1,7 @@
+ #pragma once
+ 
+ #include <cyphal_node.hpp>
++#include <atomic>
+ 
+ // Optimize Cyphal headers for size
+ #pragma GCC push_options
+@@ -60,6 +61,7 @@ public:
+ public:
+     ANFCNode(const UID &uid);
+ 
++
+ public:
+     /// Enqueues an event to be published
+     /// Will block if the event queue is full
+@@ -69,6 +71,10 @@ public:
+     }
+ 
+ protected:
++    bool execute_command(
++        const uavcan_node_ExecuteCommand_Request_1_3 &request,
++        uavcan_node_ExecuteCommand_Response_1_3 &response) override;
++
+     void app_init() override;
+     void app_tick(int64_t now_us) override;
+     void app_tick_pnp(int64_t now_us) override;
+diff --git a/src/puppy/anfc/src/main.cpp b/src/puppy/anfc/src/main.cpp
+index 90a4e1cf..91988c4c 100644
+--- a/src/puppy/anfc/src/main.cpp
++++ b/src/puppy/anfc/src/main.cpp
+@@ -17,6 +17,8 @@
+ #include <device/hal.h>
+ #include <o1heap/o1heap.hpp>
+ #include <openprinttag_nfcv/opt_nfcv.hpp>
++#include <st25r39xxb/ST25R39XXB.hpp>
++#include <cstddef>
+ #include <option/nfc_st25r3919b_enabled_antennas.h>
+ #include <random_sw/random_sw.h>
+ #include <bsod/bsod.h>
+@@ -126,6 +128,64 @@ static openprinttag::OPTBackend_NFCV ll_reader { nfc::reader_1(), ll_system, ll_
+ NFCTask nfc_task(
+     ll_reader, [](prusa3d_nfc_event_Event_1_0 &event) { can_node.enqueue_event(event); }, nfc::reconfigure_readers);
+ 
++// Experimental NFC-A on-demand diagnostic.
++// Executed exclusively by the NFC task.
++void run_nfca_diagnostic() {
++    auto &reader = nfc::reader_1();
++    using Driver = st25r39xxb::ST25R39XXB;
++    using AntennaID = decltype(reader.antenna_count());
++    using Selection = option::NfcSt25r3919bEnabledAntennas;
++
++    constexpr unsigned first =
++        option::nfc_st25r3919b_enabled_antennas == Selection::antenna_2 ? 1 : 0;
++
++    constexpr unsigned end =
++        option::nfc_st25r3919b_enabled_antennas == Selection::antenna_1 ? 1 : 2;
++
++    for (unsigned antenna = first; antenna < end; ++antenna) {
++        const auto result = [&]() -> nfcv::Result<std::array<std::byte, 2>> {
++            const auto saved = reader.prepare_nfca();
++
++            if (!saved) {
++                return std::unexpected(saved.error());
++            }
++
++            struct Restore {
++                Driver &reader;
++                const Driver::NfcaRegisterSnapshot &saved;
++
++                ~Restore() {
++                    reader.field_down();
++
++                    if (!reader.restore_nfcv_after_nfca(saved)) {
++                        log_info(nfc, "NFC-A: restoring original configuration");
++                        nfc::readers_init();
++                    }
++                }
++            } restore { reader, *saved };
++
++            const auto field = reader.try_field_up(
++                static_cast<AntennaID>(antenna));
++
++            if (!field) {
++                return std::unexpected(field.error());
++            }
++
++            return reader.nfca_detect();
++        }();
++
++        if (result) {
++            log_info(nfc, "NFC-A antenna %u: ATQA=%02X %02X",
++                antenna,
++                std::to_integer<unsigned>((*result)[0]),
++                std::to_integer<unsigned>((*result)[1]));
++        } else {
++            log_info(nfc, "NFC-A antenna %u: error=%u",
++                antenna, static_cast<unsigned>(result.error()));
++        }
++    }
++}
++
+ extern "C" int main() {
+     hal::init();
+ 

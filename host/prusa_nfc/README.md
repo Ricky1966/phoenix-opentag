@@ -256,3 +256,21 @@ Conservative preliminary design target: 110 mm.
 These are preliminary experimental results, not a
 guaranteed reading range. Repeatability, different
 spool materials and angular positions remain to be tested.
+
+
+## Fourth checkpoint - 2026-12-13
+
+### Experimental NFC-A firmware
+
+The original Prusa ANFC board now successfully detects
+passive MIFARE Classic 1K and NTAG215 tags using
+experimental firmware.
+
+OpenPrintTag NFC-V regression tests passed.
+
+Bambu Lab detection and NFC-A range optimization
+remain under investigation.
+
+See the [experimental firmware documentation](experimental/README.md)
+for source patches, host tools, validated results,
+limitations and the complete technical investigation.
