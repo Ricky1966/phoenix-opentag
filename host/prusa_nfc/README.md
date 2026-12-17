@@ -32,6 +32,8 @@ DSDL namespaces:
 
 ## Hardware and wiring
 
+**Alternative validated on 2026-12-17:** [BIGTREETECH U2C V2.1 with Candlelight 2.5 and single-USB ANFC power](U2C_CAN_FD.md). This adapter uses CAN FD at 125000/125000 bit/s; the 126000 data bitrate below applies to the earlier SH-C31A test.
+
 The tested setup uses the original Prusa FDM-M-NFC
 board, a DSD TECH SH-C31A USB-CAN FD adapter and
 a shared 5 V USB power supply.
@@ -274,3 +276,7 @@ remain under investigation.
 See the [experimental firmware documentation](experimental/README.md)
 for source patches, host tools, validated results,
 limitations and the complete technical investigation.
+
+## Fifth checkpoint - 2026-12-17
+
+The BIGTREETECH U2C V2.1 with Elmue Candlelight 2.5 was successfully tested with the existing standalone ANFC reader on Kubuntu. A single USB connection supplied power and data; the ANFC supply measured 5.17 V. Cyphal node allocation, radio initialization, complete 315-byte OpenPrintTag reading and JSON decoding all passed without changes to the reader software. See [the U2C guide](U2C_CAN_FD.md) for the verified firmware backup, flashing, wiring, SocketCAN configuration and remaining validation.
