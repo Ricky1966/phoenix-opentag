@@ -2,6 +2,10 @@
 
 This guide describes the working Phoenix OpenTag prototype tested on a Kubuntu Linux host on 12 December 2026. The original Prusa ANFC board communicates through a USB-CAN FD adapter; it does not require a separate Prusa printer for operation. No additional relay or MOSFET was used in this setup.
 
+## Alternative adapter (2026-12-17)
+
+The [BIGTREETECH U2C V2.1 single-USB setup](U2C_CAN_FD.md) has also passed a standalone ANFC OpenPrintTag read and decode test. It uses Candlelight 2.5 CAN FD firmware, direct USB-derived 5 V power and 125000/125000 bit/s. The SH-C31A hardware, wiring and photographs below remain valid for the earlier prototype.
+
 ## Bill of materials
 
 | Component | Identification |
