@@ -35,6 +35,7 @@ is still pending.
 
 - [Prusa ANFC software guide](host/prusa_nfc/README.md)
 - [Hardware, wiring and photographs](host/prusa_nfc/HARDWARE.md)
+- [BTT U2C V2.1: CAN FD firmware, single-USB power and validated ANFC reading (2026-12-17)](host/prusa_nfc/U2C_CAN_FD.md)
 
 The following sections describe the original
 ESP32 + PN5180 implementation.
